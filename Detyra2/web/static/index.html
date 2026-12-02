@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detyra 2 – Inteligjenca Artificiale</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Detyra 2 – Inteligjenca Artificiale</h1>
+    <div class="sub">A* · SAT · Constraint Programming · Metaheuristika — logjika në Python, rezultatet në web</div>
+  </div>
+  <span id="mode-badge" class="badge"></span>
+</header>
+<nav id="nav">
+  <button data-tab="overview" class="active">Përmbledhje</button>
+  <button data-tab="nqueens">1 · Blocked N-Queens (A*)</button>
+  <button data-tab="sat">2 · SAT – ulja e mysafirëve</button>
+  <button data-tab="sudoku">3 · Killer Sudoku (CSP)</button>
+  <button data-tab="torso">4 · Torso Decompositions</button>
+</nav>
+<main>
+<div id="static-notice" class="notice" style="display:none">
+  Kjo është versioni statik i faqes: shfaq rezultatet e eksperimenteve të llogaritura nga Python.
+  Për zgjidhje <b>live</b> (instanca të reja, enigma të reja, ekzekutime të reja) nisni serverin:
+  <code>python web/server.py</code> dhe hapni <code>http://localhost:8000</code>.
+</div>
+
+<!-- ===================== PËRMBLEDHJE ===================== -->
+<section class="tab active" id="tab-overview">
+  <h2>Përmbledhje</h2>
+  <p class="lead">Teknikat e informuara të kërkimit, problemet CSP dhe SAT, dhe metaheuristikat. Çdo algoritëm
+    (A*, CDCL SAT solver, CSP solver, Hill Climbing / Simulated Annealing / ILS / GRASP) është implementuar nga zero në
+    Python. Kjo faqe thërret kodin Python përmes një API-je lokale (<code>web/server.py</code>) dhe shfaq rezultatet.</p>
+  <div class="grid4" id="overview-kpis"></div>
+  <div class="card" style="margin-top:16px">
+    <h3>Kërkesat e detyrës dhe ku plotësohen</h3>
+    <div class="scroll"><table id="req-table"></table></div>
+  </div>
+  <div class="card">
+    <h3>Arkitektura</h3>
+    <pre>Shfletuesi (HTML/CSS/JS – vetëm shfaqje)
+      │  fetch POST /api/...  (JSON)
+      ▼
+web/server.py  (http.server, libraria standarde)
+      │
+web/api.py  ──►  1_blocked_nqueens/blocked_nqueens.py   (A*, heuristikat)
+            ──►  2_sat_seating/seating_sat.py + cdcl.py  (kodimi CNF, CDCL)
+            ──►  3_killer_sudoku/killer_sudoku.py        (CSP solver)
+            ──►  4_torso_decompositions/torso.py         (metaheuristikat)</pre>
+  </div>
+</section>
+
+<!-- ===================== N-QUEENS ===================== -->
+<section class="tab" id="tab-nqueens">
+  <h2>1 · Blocked N-Queens me A*</h2>
+  <p class="lead">N mbretëresha në tabelë N×N me katrorë të bllokuar, pa asnjë sulm (rresht, kolonë, diagonale).
+    Formulim me gjendje të plotë: një mbretëreshë për rresht; veprimi = zhvendos mbretëreshën e një rreshti në një kolonë
+    tjetër të lirë; kostoja e hapit = 1. A* gjen numrin minimal të lëvizjeve deri te zgjidhja.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Heuristikat (pika 2) dhe heuristika admissible (pika 3)</h3>
+      <p class="small muted">cnt = numri i mbretëreshave në një vijë (kolonë, diagonale r−c, anti-diagonale r+c);
+        E<sub>col</sub>, E<sub>diag</sub>, E<sub>anti</sub> = tepricat Σ max(0, cnt−1) në secilin drejtim.</p>
+      <table>
+        <tr><th>Heuristika</th><th>Formula</th><th>Admissible?</th></tr>
+        <tr><td>h1 – çiftet që sulmohen</td><td>Σ C(cnt, 2)</td><td><span class="pill bad">jo</span></td></tr>
+        <tr><td>h2 – mbretëresha të sulmuara</td><td>#{q : q sulmohet}</td><td><span class="pill bad">jo</span></td></tr>
+        <tr><td>h3 – teprica në vija</td><td>E<sub>col</sub> + E<sub>diag</sub> + E<sub>anti</sub></td><td><span class="pill bad">jo</span></td></tr>
+        <tr><td>⌈h3/3⌉</td><td>⌈(E<sub>col</sub>+E<sub>diag</sub>+E<sub>anti</sub>)/3⌉</td><td><span class="pill ok">po</span></td></tr>
+        <tr><td><b>h<sub>adm</sub> (propozimi)</b></td><td><b>max(E<sub>col</sub>, E<sub>diag</sub>, E<sub>anti</sub>)</b></td><td><span class="pill ok">po + konsistente</span></td></tr>
+      </table>
+      <p class="small"><b>Prova:</b> një lëvizje zhvendos vetëm një mbretëreshë; ajo largohet nga saktësisht një kolonë, një
+        diagonale dhe një anti-diagonale, prandaj secila tepricë ulet me ≤ 1 për lëvizje. Qëllimi ka të gjitha tepricat 0,
+        pra duhen ≥ max(E) lëvizje ⇒ h<sub>adm</sub> ≤ h*. Për më tepër |Δh<sub>adm</sub>| ≤ 1 = kostoja ⇒ konsistente.
+        Nga h3 (pika 2) del ⌈h3/3⌉, por max ≥ mesatarja, pra h<sub>adm</sub> e dominon atë.</p>
+    </div>
+    <div class="card">
+      <h3>Verifikimi empirik i admissibility (h* i saktë me BFS mbi gjithë hapësirën)</h3>
+      <div id="nq-verify"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Eksperimenti: A* me secilën heuristikë (instanca me 15% katrorë të bllokuar, kufi 50 000 nyje)</h3>
+    <div class="grid2">
+      <div id="nq-exp-summary"></div>
+      <div id="nq-exp-chart"></div>
+    </div>
+    <details style="margin-top:10px"><summary>Tabela e plotë për çdo instancë</summary><div class="scroll" id="nq-exp-table"></div></details>
+  </div>
+
+  <div class="card">
+    <h3>Zgjidhja hap pas hapi</h3>
+    <div class="controls">
+      <label>Instanca<select id="nq-example-sel"></select></label>
+    </div>
+    <div id="nq-example"></div>
+  </div>
+
+  <div class="card live-only">
+    <h3>Provo live (Python A*)</h3>
+    <div class="controls">
+      <label>N<input type="number" id="nq-n" value="8" min="4" max="16"></label>
+      <label>Dendësia e bllokimit<input type="number" id="nq-density" value="0.15" step="0.05" min="0" max="0.6"></label>
+      <label>Seed i instancës<input type="number" id="nq-seed" value="3"></label>
+      <label>Seed i gjendjes fillestare<input type="number" id="nq-sseed" value="0"></label>
+      <label>Heuristika<select id="nq-h">
+        <option value="adm">h_adm = max(E) (admissible)</option><option value="excess3">⌈h3/3⌉ (admissible)</option>
+        <option value="excess">h3 teprica</option><option value="pairs">h1 çiftet</option><option value="attacked">h2 të sulmuarat</option></select></label>
+      <label>Pesha w (Weighted A*)<input type="number" id="nq-w" value="1" step="0.5" min="1"></label>
+    </div>
+    <label class="small muted">Ose ngjitni një instancë në formatin ASP (num(1). … block(i,j).) – ka përparësi nëse nuk është bosh:</label>
+    <textarea id="nq-asp" placeholder="num(1). num(2). num(3). num(4).&#10;block(1,1). block(2,2). block(4,3)."></textarea>
+    <div class="controls" style="margin-top:8px">
+      <button class="btn" id="nq-solve">Zgjidh me A*</button>
+      <button class="btn secondary" id="nq-compare">Krahaso të 5 heuristikat</button>
+      <button class="btn secondary" id="nq-verify-btn">Verifiko admissibility (N ≤ 7)</button>
+    </div>
+    <div class="status" id="nq-status"></div>
+    <div id="nq-live"></div>
+  </div>
+</section>
+
+<!-- ===================== SAT ===================== -->
+<section class="tab" id="tab-sat">
+  <h2>2 · SAT – ulja e 100 mysafirëve në 10 tavolina</h2>
+  <p class="lead">10 tavolina × 10 karrige; çiftet në listën e konflikteve nuk ulen bashkë, çiftet "bashkë" ulen patjetër
+    bashkë, dhe në çdo tavolinë |meshkuj − femra| ≤ 3. Problemi kodohet si formulë CNF dhe zgjidhet me një CDCL SAT solver.</p>
+  <div class="card">
+    <h3>Formula SAT</h3>
+    <p>Variablat: <b>x<sub>g,t</sub> = TRUE ⇔ mysafiri g ulet në tavolinën t</b> (g = 1..100, t = 1..10 ⇒ 1000 variabla) +
+      variabla ndihmëse s<sub>i,j</sub> për kufizimet e kardinalitetit.</p>
+    <div class="formula">Φ = C1 ∧ C2 ∧ C3 ∧ C4 ∧ C5 ∧ C6 ∧ C7</div>
+    <table>
+      <tr><th>Kufizimi</th><th>Klauzolat</th></tr>
+      <tr><td>C1 – çdo mysafir në ≥ 1 tavolinë</td><td class="formula">⋀<sub>g</sub> ( x<sub>g,1</sub> ∨ x<sub>g,2</sub> ∨ … ∨ x<sub>g,10</sub> )</td></tr>
+      <tr><td>C2 – çdo mysafir në ≤ 1 tavolinë</td><td class="formula">⋀<sub>g</sub> ⋀<sub>t&lt;t'</sub> ( ¬x<sub>g,t</sub> ∨ ¬x<sub>g,t'</sub> )</td></tr>
+      <tr><td>C3 – kapaciteti ≤ 10 (⇒ saktësisht 10, sepse 100 = 10·10)</td><td class="formula">⋀<sub>t</sub> AtMost<sub>10</sub>( x<sub>1,t</sub>, …, x<sub>100,t</sub> )</td></tr>
+      <tr><td>C4 – konfliktet (a,b)</td><td class="formula">⋀<sub>(a,b)∈C</sub> ⋀<sub>t</sub> ( ¬x<sub>a,t</sub> ∨ ¬x<sub>b,t</sub> )</td></tr>
+      <tr><td>C5 – bashkë (a,b): x<sub>a,t</sub> ↔ x<sub>b,t</sub></td><td class="formula">⋀<sub>(a,b)∈B</sub> ⋀<sub>t</sub> ( ¬x<sub>a,t</sub> ∨ x<sub>b,t</sub> ) ∧ ( x<sub>a,t</sub> ∨ ¬x<sub>b,t</sub> )</td></tr>
+      <tr><td>C6 – gjinia |M<sub>t</sub> − F<sub>t</sub>| ≤ 3. Me M<sub>t</sub>+F<sub>t</sub> = 10: |2M<sub>t</sub>−10| ≤ 3 ⇔ M<sub>t</sub> ∈ {4,5,6} ⇔ M<sub>t</sub> ≤ 6 ∧ F<sub>t</sub> ≤ 6</td><td class="formula">⋀<sub>t</sub> AtMost<sub>6</sub>({x<sub>g,t</sub> : g ∈ M}) ∧ AtMost<sub>6</sub>({x<sub>g,t</sub> : g ∈ F})</td></tr>
+      <tr><td>C7 – thyerja e simetrisë (opsionale)</td><td class="formula">x<sub>1,1</sub></td></tr>
+    </table>
+    <p class="small"><b>AtMost<sub>k</sub>(x<sub>1..n</sub>) me Sequential Counter (Sinz 2005)</b>, s<sub>i,j</sub> = "ndër x<sub>1..i</sub> ka ≥ j të vërteta":</p>
+    <div class="formula small">(¬x<sub>1</sub> ∨ s<sub>1,1</sub>), (¬s<sub>1,j</sub>) për j&gt;1;&nbsp;
+      për 1&lt;i&lt;n: (¬x<sub>i</sub> ∨ s<sub>i,1</sub>), (¬s<sub>i−1,1</sub> ∨ s<sub>i,1</sub>), (¬x<sub>i</sub> ∨ ¬s<sub>i−1,j−1</sub> ∨ s<sub>i,j</sub>), (¬s<sub>i−1,j</sub> ∨ s<sub>i,j</sub>), (¬x<sub>i</sub> ∨ ¬s<sub>i−1,k</sub>);&nbsp;
+      (¬x<sub>n</sub> ∨ ¬s<sub>n−1,k</sub>) &nbsp;⇒ O(n·k) klauzola në vend të C(n, k+1).</div>
+  </div>
+  <div class="card">
+    <h3>Rezultatet për instancat</h3>
+    <div class="scroll" id="sat-table"></div>
+  </div>
+  <div class="card">
+    <h3>Ulja e gjetur</h3>
+    <div class="controls"><label>Instanca<select id="sat-sel"></select></label></div>
+    <div id="sat-view"></div>
+  </div>
+  <div class="card live-only">
+    <h3>Provo live (Python: kodimi CNF + CDCL)</h3>
+    <div class="controls">
+      <label>Seed<input type="number" id="sat-seed" value="11"></label>
+      <label>Çifte konflikti<input type="number" id="sat-conf" value="600" min="0" max="3000"></label>
+      <label>Çifte "bashkë"<input type="number" id="sat-tog" value="30" min="0" max="200"></label>
+      <label><span><input type="checkbox" id="sat-dimacs"> shkarko edhe DIMACS (.cnf)</span></label>
+    </div>
+    <label class="small muted">Ose ngjitni instancën tuaj në JSON ({"tables":10,"seats":10,"guests":[{"id":"M1","gender":"F"},…],"conflicts":[["M1","M5"]],"together":[["M3","M8"]]}):</label>
+    <textarea id="sat-json"></textarea>
+    <div class="controls" style="margin-top:8px"><button class="btn" id="sat-solve">Kodo dhe zgjidh</button></div>
+    <div class="status" id="sat-status"></div>
+    <div id="sat-live"></div>
+  </div>
+</section>
+
+<!-- ===================== SUDOKU ===================== -->
+<section class="tab" id="tab-sudoku">
+  <h2>3 · Killer Sudoku me Constraint Programming</h2>
+  <p class="lead">CSP ⟨X, D, C⟩: X = 81 qeliza; D = {1..9}; C = AllDifferent (9 rreshta, 9 kolona, 9 kuti) + për çdo kafaz
+    AllDifferent dhe Σ = shuma e kafazit. Zgjidhësi: backtracking + MRV/degree + LCV (opsionale) + forward checking +
+    propagim deri në pikë fikse (naked/hidden singles dhe GAC për kufizimin e shumës me kombinime të llogaritura paraprakisht).</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Enigma</h3>
+      <div class="controls">
+        <label>Enigma<select id="ks-sel"></select></label>
+        <label><span><input type="checkbox" id="ks-showsol" checked> shfaq zgjidhjen</span></label>
+      </div>
+      <div id="ks-board"></div>
+      <div class="status" id="ks-info"></div>
+    </div>
+    <div class="card">
+      <h3>Krahasimi i niveleve të propagimit</h3>
+      <div id="ks-compare"></div>
+      <div id="ks-chart"></div>
+      <p class="small muted">bt = backtracking i thjeshtë (kontrollon vetëm kufizimet e shkelura); fc = MRV + forward checking + kufij min/max të shumës;
+        full = propagim i plotë (GAC i shumave + hidden singles); +lcv = Least Constraining Value.</p>
+    </div>
+  </div>
+  <div class="card live-only">
+    <h3>Redaktori: futni enigmën nga sudoku.com/killer ose gjeneroni një të re</h3>
+    <p class="small muted">Klikoni qelizat për t'i zgjedhur (duhet të jenë të lidhura), shkruani shumën dhe shtypni "Shto kafazin".
+      Klikoni një qelizë të një kafazi ekzistues dhe "Fshi kafazin" për ta hequr. Kur të 81 qelizat janë të mbuluara (Σ = 405), shtypni "Zgjidh".</p>
+    <div class="grid2">
+      <div><div id="ks-editor"></div></div>
+      <div>
+        <div class="controls">
+          <label>Shuma e kafazit<input type="number" id="ks-sum" min="1" max="45"></label>
+          <button class="btn secondary" id="ks-add">Shto kafazin</button>
+          <button class="btn secondary" id="ks-del">Fshi kafazin</button>
+          <button class="btn secondary" id="ks-clear">Pastro</button>
+        </div>
+        <div class="controls">
+          <label>Seed<input type="number" id="ks-gseed" value="21"></label>
+          <label><span><input type="checkbox" id="ks-ghard"> kafaze të mëdha</span></label>
+          <button class="btn secondary" id="ks-gen">Gjenero enigmë (Python)</button>
+        </div>
+        <div class="controls">
+          <label>Mënyra<select id="ks-mode"><option value="full">full – propagim i plotë</option><option value="fc">fc – forward checking</option><option value="bt">bt – backtracking i thjeshtë</option></select></label>
+          <label><span><input type="checkbox" id="ks-lcv"> LCV</span></label>
+          <button class="btn" id="ks-solve">Zgjidh (Python CSP)</button>
+          <button class="btn secondary" id="ks-cmp">Krahaso mënyrat</button>
+        </div>
+        <div class="status" id="ks-status"></div>
+        <div id="ks-live"></div>
+        <details><summary class="small">JSON i enigmës (kopjo / ngjit)</summary>
+          <textarea id="ks-json"></textarea><button class="btn secondary" id="ks-load">Ngarko JSON</button></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TORSO ===================== -->
+<section class="tab" id="tab-torso">
+  <h2>4 · Torso Decompositions (ESA SpOC 3) me metaheuristika</h2>
+  <p class="lead">Vektori x = [p<sub>1</sub>…p<sub>n</sub>, t]: permutacion + prag. Eliminimi sipas permutacionit shton brinjë (fill-in);
+    torso = n − t nyjet e fundit; gjerësia = outdegree maksimal në torso. Dy objektiva: max madhësia e torsos, min gjerësia.
+    Dorëzohen ≤ 20 vektorë; cilësia matet me hypervolume (pika referimi (n, 501)).</p>
+  <div class="card">
+    <div class="controls"><label>Grafi<select id="to-sel"><option value="easy">easy (small-graph)</option><option value="medium">medium (medium-graph)</option><option value="hard">hard (large-graph)</option></select></label></div>
+    <div id="to-summary"></div>
+    <div class="grid2" style="margin-top:12px">
+      <div><h3>Fronti Pareto</h3><div id="to-front"></div></div>
+      <div><h3>Konvergjenca (HV e normalizuar e arkivit)</h3><div id="to-conv"></div></div>
+    </div>
+    <details style="margin-top:10px"><summary>20 vektorët e zgjedhur për dorëzim</summary><div id="to-final"></div></details>
+  </div>
+  <div class="card">
+    <h3>Metodat</h3>
+    <table>
+      <tr><th>Komponenti</th><th>Përshkrimi</th></tr>
+      <tr><td>Vlerësimi</td><td>Elimination tree me bitset: out[v] |= out[u] \ {v}, ku v = fqinji dalës i parë i u ⇒ ~2–5 ms për permutacion</td></tr>
+      <tr><td>Objektivi i local search</td><td>A(π) = Σ<sub>t</sub> (501 − W<sub>π</sub>[t]), W[t] = max<sub>i≥t</sub> deg[i] (një permutacion jep gjithë kurbën) − term i vogël Σdeg³ kundër pllajave</td></tr>
+      <tr><td>Fqinjësia</td><td>insert lokal, insert i rastit, swap lokal, lëvizja e nyjes "bottleneck" (outdegree maksimal)</td></tr>
+      <tr><td>Algoritmet</td><td>Hill Climbing, Simulated Annealing, Iterated Local Search, GRASP (Min-Degree i randomizuar), GRASP + SA</td></tr>
+      <tr><td>Arkivi</td><td>çdo pikë jo-e-dominuar (t, w) e parë; në fund zgjidhen ≤ 20 me programim dinamik (HV optimal në 2D)</td></tr>
+    </table>
+  </div>
+  <div class="card live-only">
+    <h3>Provo live (Python metaheuristika)</h3>
+    <div class="controls">
+      <label>Grafi<select id="tl-graph"><option value="easy">easy (≤ 20 000 vlerësime)</option><option value="medium">medium (≤ 4 000)</option><option value="hard">hard (≤ 150, i ngadaltë)</option></select></label>
+      <label>Algoritmi<select id="tl-algo"><option value="sa">Simulated Annealing</option><option value="hc">Hill Climbing</option><option value="ils">Iterated Local Search</option><option value="grasp">GRASP</option><option value="grasp_sa">GRASP + SA</option></select></label>
+      <label>Buxheti (vlerësime)<input type="number" id="tl-budget" value="3000"></label>
+      <label>Seed<input type="number" id="tl-seed" value="7"></label>
+      <button class="btn" id="tl-run">Ekzekuto</button>
+    </div>
+    <div class="status" id="tl-status"></div>
+    <div id="tl-out"></div>
+  </div>
+</section>
+</main>
+<footer>Detyra 2 · Inteligjenca Artificiale 2026 · <span id="gen-at"></span></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+Instanca: N=6, katrorë të bllokuar=5
+Gjendje gjithsej: 12960, zgjidhje (h*=0): 1
+heuristika                               shkelje h>h*       %  max(h-h*)  mesatarja h/h*
+h1: çiftet që sulmohen                           7224  55.74%         10           1.227
+h2: mbretëresha të sulmuara                      7779  60.02%          4           1.224
+h3: teprica në vija                              4594  35.45%          5           1.037
+ceil(h3/3) (admissible)                             0   0.00%          0           0.426
+h_adm = max(Ec,Ed,Ea) (admissible)                  0   0.00%          0           0.523

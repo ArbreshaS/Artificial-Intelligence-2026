@@ -1,0 +1,19 @@
+Grafi medium: n=1399, m=13799
+  min-degree#0   area= 358625.99  gjerësia(t=0)= 271
+  min-degree#1   area= 341825.99  gjerësia(t=0)= 286
+  min-degree#2   area= 358625.99  gjerësia(t=0)= 271
+  min-degree#3   area= 336275.99  gjerësia(t=0)= 291
+  min-degree#4   area= 339602.99  gjerësia(t=0)= 288
+  bfs            area= 181346.81  gjerësia(t=0)= 485
+  random         area= 125849.00  gjerësia(t=0)= 912
+  (koha e greedy: 2.0s)
+Pika fillestare për local search: min-degree#0
+
+Hill Climbing                      vlera më e mirë= 358745.99  HV(20 pika)=   363740 (0.5190)  kohë=  31.6s
+Simulated Annealing                vlera më e mirë= 358996.96  HV(20 pika)=   363740 (0.5190)  kohë=  33.3s
+Iterated Local Search              vlera më e mirë= 358636.99  HV(20 pika)=   363740 (0.5190)  kohë=  33.8s
+GRASP (Min-Degree i randomizuar)   vlera më e mirë= 362012.99  HV(20 pika)=   366966 (0.5236)  kohë=  25.5s
+GRASP + Simulated Annealing        vlera më e mirë= 374593.96  HV(20 pika)=   378933 (0.5406)  kohë=  32.1s
+
+Fronti final (≤20 vektorë): HV=378933 (0.5406 e maksimumit 1399·501)
+  (madhësia=1399, gjerësia=257), (madhësia=451, gjerësia=256), (madhësia=304, gjerësia=242), (madhësia=288, gjerësia=232), (madhësia=271, gjerësia=219), (madhësia=258, gjerësia=208), (madhësia=234, gjerësia=194), (madhësia=213, gjerësia=179), (madhësia=197, gjerësia=165), (madhësia=171, gjerësia=148), (madhësia=153, gjerësia=134), (madhësia=138, gjerësia=120), (madhësia=123, gjerësia=105), (madhësia=108, gjerësia=90), (madhësia=88, gjerësia=74), (madhësia=72, gjerësia=62), (madhësia=60, gjerësia=54), (madhësia=45, gjerësia=41), (madhësia=29, gjerësia=26), (madhësia=14, gjerësia=13)

@@ -1,0 +1,21 @@
+Formula: 16780 variabla (1000 x(g,t) + 15780 ndihmëse), 42511 klauzola
+   C1 të paktën një tavolinë            100 klauzola
+   C2 më së shumti një tavolinë        4500 klauzola
+   C3 kapaciteti i tavolinës          20690 klauzola
+   C4 konfliktet                       4000 klauzola
+   C5 bashkë                            600 klauzola
+   C6 gjinia                          12620 klauzola
+   C7 thyerja e simetrisë                 1 klauzola
+Kodimi: 0.02s, zgjidhja: 0.37s (konflikte=105, vendime=1360)
+SAT: zgjidhja u verifikua (të gjitha kushtet plotësohen)
+
+Tavolina  1 (4M/6F): M1, M64, M71, M72, M76, M77, M82, M87, M89, M95
+Tavolina  2 (4M/6F): M61, M66, M68, M70, M73, M79, M81, M85, M88, M98
+Tavolina  3 (4M/6F): M47, M57, M63, M74, M80, M83, M84, M86, M96, M97
+Tavolina  4 (6M/4F): M38, M41, M44, M46, M54, M58, M59, M67, M69, M75
+Tavolina  5 (5M/5F): M16, M31, M37, M39, M42, M49, M51, M52, M65, M92
+Tavolina  6 (5M/5F): M20, M22, M23, M28, M30, M33, M34, M62, M91, M99
+Tavolina  7 (6M/4F): M14, M15, M19, M35, M36, M43, M53, M55, M78, M93
+Tavolina  8 (4M/6F): M13, M17, M18, M24, M26, M29, M40, M45, M60, M94
+Tavolina  9 (6M/4F): M6, M8, M10, M11, M25, M27, M48, M50, M56, M90
+Tavolina 10 (6M/4F): M2, M3, M4, M5, M7, M9, M12, M21, M32, M100
