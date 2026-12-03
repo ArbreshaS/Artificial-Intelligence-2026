@@ -1,9 +1,10 @@
-Grafi hard (n=2426): 10 ndërtime GRASP, 300 iteracione për secilin algoritëm
-Algoritmi                         Hypervolume  Koha (s)
-Min-Degree                             0.1012         0
-GRASP                                  0.1012      95.5
-GRASP + Hill Climbing                  0.1324      59.0
-GRASP + Simulated Annealing            0.1283      55.9
-GRASP + Iterated Local Search          0.1214      46.2
-Më i miri: GRASP + Hill Climbing -> results/submission_hard.json
-Fronti (madhësia e torsos, gjerësia): (2214, 493), (1914, 490), (1635, 480), (1419, 476), (1177, 470), (929, 462), (755, 457), (436, 435), (404, 403), (372, 371), (340, 339), (308, 307), (276, 275), (244, 243), (212, 211), (180, 179), (148, 147), (116, 115), (84, 83), (52, 51)
+Grafi hard (n=2426): 10 ndërtime GRASP, 300 vlerësime për secilin algoritëm
+Algoritmi                         Rezultati ESA  Koha (s)
+Min-Degree                           -4,793,046         0
+GRASP                                -4,793,046      88.9
+GRASP + Hill Climbing                -4,830,663      54.7
+GRASP + Simulated Annealing          -4,832,890      56.5
+GRASP + Iterated Local Search        -4,817,388      46.0
+Neuroevolution                       -5,330,210      57.4
+Më i miri: Neuroevolution -> results/submission_hard.json
+Fronti (madhësia e torsos, gjerësia): (2426, 499), (2394, 467), (2362, 435), (2326, 399), (2192, 367), (2160, 335), (2125, 300), (1989, 290), (1819, 270), (1787, 243), (1630, 211), (1529, 208), (1183, 194), (963, 184), (436, 176), (218, 156), (170, 134), (87, 85), (54, 53), (22, 21)

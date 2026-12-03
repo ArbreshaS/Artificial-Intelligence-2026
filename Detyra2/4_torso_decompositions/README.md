@@ -6,13 +6,19 @@
 2. **Torso** janë *n − t* nyjet e fundit. **Gjerësia** është outdegree-i maksimal brenda torsos.
 3. Synimi: **torso sa më e madhe** dhe **gjerësi sa më e vogël**.
 
-Dorëzohen deri në 20 zgjidhje, dhe cilësia e tyre matet me **hypervolume**. Grafet zyrtare (easy, medium, hard) janë në `data/`.
+Dorëzohen deri në 20 zgjidhje. Grafet zyrtare (easy, medium, hard) janë në `data/`.
+
+## Rezultati (si te ESA)
+
+Çdo zgjidhje jep pikën **(gjerësia, t)**, ku të dyja vlerat minimizohen. Çdo pikë "mbulon" drejtkëndëshin nga ajo deri te pika e referimi **(n, n)**. **Hypervolume** është sipërfaqja e bashkimit të këtyre drejtkëndëshave, dhe rezultati zyrtar është **−hypervolume**: sa më negativ, aq më mirë. Për këto grafe, rezultatet janë rreth −1 deri −2 milionë.
+
+Nëse ndonjë hap i permutacionit ka outdegree > 500, zgjidhja nuk vlen. Këtë rregull e zbaton edhe kodi.
 
 ## Vlerësimi i një zgjidhjeje
 
 - **Vlerësim i shpejtë:** në vend që të shtohen të gjitha brinjët e klikës, fqinjët e mbetur të një nyje i kalohen vetëm fqinjit të saj të parë; klika krijohet kur të eliminohet ai. Bashkësitë ruhen si bit-e të një numri të plotë, prandaj një vlerësim zgjat vetëm disa milisekonda.
 - **Një permutacion jep të gjithë frontin:** gjerësia për pragun *t* është W[t] = max(outdegree në pozicionet t…n). Pra nga një vlerësim marrim gjerësinë për çdo *t*.
-- **Funksioni objektiv:** sipërfaqja Σₜ (501 − W[t]), që është hypervolume i kurbës së permutacionit. Sa më e madhe, aq më mirë.
+- **Funksioni objektiv:** Σₜ (n − W[t]), që është hypervolume i të gjitha pikave (W[t], t) të permutacionit. Sa më i madh, aq më mirë.
 
 ## Metaheuristikat
 
@@ -28,33 +34,40 @@ Të tre algoritmet e local search përdorin të njëjtën skemë: gjenerohet nj�
 | **Simulated Annealing** | Përmirësimet pranohen gjithmonë; përkeqësimet pranohen me probabilitet e^(Δ/T), ku temperatura T ulet gradualisht nga 20 në 0.5 |
 | **Iterated Local Search** | Perturbim (10 lëvizje të rastit) + Hill Climbing (200 hapa); rezultati pranohet nëse nuk është më i keq se më i miri |
 
+**Neuroevolution:** në vend të permutacionit evoluohen peshat e një rrjeti neural të vogël, me 4 hyrje, 4 neurone tanh dhe 1 dalje.
+
+- **Hyrjet** janë veçori të çdo nyje: shkalla e saj, si dhe shkalla mesatare, minimale dhe maksimale e fqinjëve.
+- **Dalja** i jep çdo nyje një vlerë, dhe permutacioni del duke i renditur nyjet sipas saj.
+- **Evolucioni:** çdo gjeneratë mban 3 rrjetet më të mira nga 12 dhe krijon të tjerat duke u shtuar peshave zhurmë Gaussiane (mutacion).
+
 Gjatë kërkimit ruhen të gjitha pikat jo-të-dominuara (madhësia, gjerësia). Në fund zgjidhen 20, duke hequr një nga një pikën që humb më pak hypervolume.
 
 ## Rezultatet
 
-Komanda `python torso.py compare <grafi>`: secili algoritëm niset nga e njëjta zgjidhje GRASP dhe ka të njëjtin numër iteracionesh. Hypervolume llogaritet me 20 pika dhe është i normalizuar në [0, 1], me pikë referimi (n, 501).
+Komanda `python torso.py compare <grafi>`: HC, SA dhe ILS nisen nga e njëjta zgjidhje GRASP; Neuroevolution nis nga zero. Të gjithë kanë të njëjtin numër vlerësimesh. Rezultati është ai zyrtar i ESA-s (−hypervolume me 20 pika); më negativ është më mirë.
 
-| Algoritmi | easy (50 ndërtime, 4000 iteracione) | medium (60, 4000) | hard (10, 300) |
+| Algoritmi | easy (50 ndërtime, 4000 vlerësime) | medium (60, 4000) | hard (10, 300) |
 |---|---|---|---|
-| Min-Degree (pika e krahasimit) | 0.9604 | 0.4864 | 0.1012 |
-| GRASP | 0.9607 | 0.5042 | 0.1012 |
-| GRASP + Hill Climbing | 0.9607 | 0.5042 | **0.1324** |
-| GRASP + Simulated Annealing | 0.9607 | **0.5042** | 0.1283 |
-| GRASP + Iterated Local Search | 0.9607 | 0.5042 | 0.1214 |
+| Min-Degree (pika e krahasimit) | −1,814,518 | −1,597,238 | −4,793,046 |
+| GRASP | −1,814,734 | −1,609,675 | −4,793,046 |
+| GRASP + Hill Climbing | **−1,814,734** | −1,609,675 | −4,830,663 |
+| GRASP + Simulated Annealing | −1,814,734 | −1,609,675 | −4,832,890 |
+| GRASP + Iterated Local Search | −1,814,734 | −1,609,677 | −4,817,388 |
+| Neuroevolution | −1,781,293 | **−1,630,402** | **−5,330,210** |
 
 **Përfundimi:**
 
-- **easy:** grafi është i lehtë dhe GRASP e gjen pothuajse menjëherë zgjidhjen e mirë (gjerësia e grafit të plotë 20). Local search nuk gjen përmirësim të dukshëm.
-- **medium:** përmirësimi kryesor vjen nga GRASP (0.4864 → 0.5042). Të tre algoritmet e local search ndryshojnë vetëm pas decimalit të katërt; SA del pak më mirë.
-- **hard:** këtu local search ka efektin më të madh. Hill Climbing e rrit hypervolume-in me ~31% (0.1012 → 0.1324), SA me ~27%, ILS me ~20%. Me pak iteracione, Hill Climbing ia del më mirë, sepse SA "harxhon" një pjesë të iteracioneve duke pranuar përkeqësime, kurse ILS i ndan ato në disa rifillime.
+- **easy:** GRASP e gjen pothuajse menjëherë zgjidhjen e mirë, dhe local search nuk e përmirëson më tej. Neuroevolution del më keq, sepse renditja sipas një rrjeti "statik" nuk e kap dot strukturën që e kap Min-Degree.
+- **medium:** HC, SA dhe ILS mbeten afër GRASP-it, kurse Neuroevolution është më i miri.
+- **hard:** local search e përmirëson GRASP-in (SA më së shumti), por Neuroevolution del shumë më mirë (−5.33 milionë kundrejt −4.83). Arsyeja: duke kërkuar në hapësirën e peshave të rrjetit (vetëm 20 numra), çdo mutacion ndryshon gjithë renditjen në mënyrë të koordinuar, ndërsa local search ndryshon vetëm një ose dy nyje për hap.
 
-Daljet e plota janë në `results/*.txt`. Skedarët për dorëzim në platformën e ESA-s janë `results/submission_{easy,medium,hard}.json`; secili përmban zgjidhjen e algoritmit më të mirë për atë graf.
+Daljet e plota janë në `results/*.txt`. Skedarët për dorëzim në platformën e ESA-s janë `results/submission_{easy,medium,hard}.json`; secili përmban zgjidhjen e algoritmit më të mirë për atë graf. Rezultatet e tyre janë rikontrolluar me një implementim të pavarur të vlerësimit zyrtar të ESA-s.
 
 ## Ekzekutimi
 
 ```bash
-python torso.py compare easy 50 4000     # krahason HC, SA, ILS (ndërtime GRASP, iteracione)
+python torso.py compare easy 50 4000     # krahason të katër (ndërtime GRASP, vlerësime)
 python torso.py compare medium 60 4000
 python torso.py compare hard 10 300
-python torso.py medium sa 20 2000        # vetëm një algoritëm: hc | sa | ils
+python torso.py medium sa 20 2000        # vetëm një algoritëm: hc | sa | ils | ne
 ```

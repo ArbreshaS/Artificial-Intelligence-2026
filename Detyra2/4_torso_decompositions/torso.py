@@ -1,6 +1,8 @@
 """
 Torso Decompositions (ESA SpOC 3) me metaheuristika:
-GRASP (zgjidhja fillestare) + Hill Climbing / Simulated Annealing / Iterated Local Search
+GRASP (zgjidhja fillestare) + Hill Climbing / Simulated Annealing / Iterated Local Search,
+dhe Neuroevolution (evoluohen peshat e një rrjeti neural që rendit nyjet).
+Rezultati llogaritet si te ESA: -hypervolume me pikë referimi (n, n); më negativ = më mirë.
 
 Zgjidhja x = [p_1, ..., p_n, t]: një permutacion i nyjeve dhe një prag t.
 Nyjet eliminohen sipas permutacionit; fqinjët "pasardhës" të secilës nyje bashkohen në klikë.
@@ -8,8 +10,8 @@ Torso = n - t nyjet e fundit, gjerësia = outdegree maksimal brenda torsos.
 Objektivat: torso sa më e madhe (t i vogël) dhe gjerësi sa më e vogël.
 
 Përdorimi:
-    python torso.py easy sa 20 2000          # grafi, algoritmi (hc | sa | ils), ndërtime GRASP, iteracione
-    python torso.py compare medium 20 3000   # krahason HC, SA dhe ILS; ruan dorëzimin e më të mirit
+    python torso.py easy sa 20 2000          # grafi, algoritmi (hc | sa | ils | ne), ndërtime GRASP, vlerësime
+    python torso.py compare medium 20 3000   # krahason të katër; ruan dorëzimin e më të mirit
 """
 import json
 import math
@@ -19,7 +21,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MAX_WIDTH = 501                         # sipas rregullave, gjerësitë > 500 vlerësohen si 501
+MAX_WIDTH = 500       # sipas rregullave: nëse ndonjë hap ka outdegree > 500, zgjidhja nuk vlen
 PROBLEM_ID = {"easy": "small-graph", "medium": "medium-graph", "hard": "large-graph"}
 
 
@@ -62,12 +64,16 @@ def width_per_threshold(degree):
 
 
 def score(perm, adj):
-    """Sa më i madh aq më mirë: sipërfaqja e kurbës (t, W[t]) = hypervolume i saj.
-    Termi i vogël dytësor preferon permutacionet me më pak nyje me outdegree të lartë."""
+    """Sa më i madh aq më mirë: hypervolume i të gjitha pikave (W[t], t) të permutacionit,
+    me pikë referimi (n, n), pra Σ_t (n - W[t]). Termi i vogël dytësor (< 1) preferon
+    permutacionet me më pak nyje me outdegree të lartë. Permutacioni me ndonjë outdegree > 500
+    nuk vlen (-inf)."""
     degree = out_degrees(perm, adj)
     widths = width_per_threshold(degree)
-    area = sum(MAX_WIDTH - min(w, MAX_WIDTH) for w in widths)
-    return area - sum(d ** 3 for d in degree) / (len(degree) * MAX_WIDTH ** 3 + 1), widths, degree
+    n = len(degree)
+    if widths[0] > MAX_WIDTH:
+        return -math.inf, widths, degree
+    return sum(n - w for w in widths) - sum(d ** 3 for d in degree) / (n ** 4 + 1), widths, degree
 
 
 def min_degree_order(adj, rng=None, alpha=0):
@@ -114,8 +120,10 @@ def neighbour(perm, degree, rng):
 
 def update_front(front, perm, widths):
     """Ruaj për çdo gjerësi t-në më të vogël (pikat jo-të-dominuara) bashkë me permutacionin."""
+    if widths[0] > MAX_WIDTH:                                  # zgjidhje e pavlefshme
+        return
     for t, w in enumerate(widths):
-        if w <= 500 and (t == 0 or widths[t - 1] != w) and (w not in front or t < front[w][0]):
+        if (t == 0 or widths[t - 1] != w) and (w not in front or t < front[w][0]):
             front[w] = (t, perm)
 
 
@@ -131,9 +139,10 @@ def pareto(front):
 
 
 def hypervolume(points, n):
-    """Hypervolume me pikë referimi (n, 501) për objektivat min t dhe min w."""
+    """Hypervolume si te ESA: objektivat (gjerësia, t) minimizohen, pika e referimit është (n, n).
+    Çdo pikë (w, t) mbulon drejtkëndëshin [w, n] x [t, n]; HV = sipërfaqja e bashkimit."""
     points = sorted((t, w) for t, w, *_ in points)
-    return sum((next_t - t) * (MAX_WIDTH - w)
+    return sum((next_t - t) * (n - w)
                for (t, w), next_t in zip(points, [p[0] for p in points[1:]] + [n]))
 
 
@@ -209,10 +218,60 @@ def iterated_local_search(adj, start, iterations, rng, front, inner=200, kicks=1
     return best, best_score
 
 
+def vertex_features(adj):
+    """Veçoritë e çdo nyje: shkalla dhe shkalla mesatare/min/max e fqinjëve (të standardizuara)."""
+    degree = [len(a) for a in adj]
+    raw = []
+    for v, neighbours in enumerate(adj):
+        nd = [degree[u] for u in neighbours] or [0]
+        raw.append([degree[v], sum(nd) / len(nd), min(nd), max(nd)])
+    columns = list(zip(*raw))
+    means = [sum(c) / len(c) for c in columns]
+    stds = [(sum((x - m) ** 2 for x in c) / len(c)) ** 0.5 or 1 for c, m in zip(columns, means)]
+    return [[(x - m) / sd for x, m, sd in zip(row, means, stds)] for row in raw]
+
+
+def network_order(weights, features, hidden=4):
+    """Rrjet neural i vogël (4 hyrje -> 4 neurone tanh -> 1 dalje) i jep çdo nyje një vlerë;
+    permutacioni = nyjet të renditura sipas kësaj vlere."""
+    k = len(features[0])
+    w1, w2 = weights[:hidden * k], weights[hidden * k:]
+
+    def value(f):
+        return sum(w2[h] * math.tanh(sum(w1[h * k + i] * f[i] for i in range(k))) for h in range(hidden))
+
+    return sorted(range(len(features)), key=lambda v: value(features[v]))
+
+
+def neuroevolution(adj, evaluations, rng, front, population=12, elite=3, sigma=0.3, hidden=4):
+    """Neuroevolution: evoluohen peshat e rrjetit neural (jo permutacioni direkt).
+    Çdo gjeneratë ruhen 'elite' rrjetet më të mira dhe pjesa tjetër krijohet duke
+    shtuar zhurmë Gaussiane në peshat e tyre (mutacion)."""
+    features = vertex_features(adj)
+    size = hidden * len(features[0]) + hidden
+
+    def fitness(weights):
+        perm = network_order(weights, features, hidden)
+        value, widths, _ = score(perm, adj)
+        update_front(front, perm, widths)
+        return value
+
+    networks = [[rng.gauss(0, 1) for _ in range(size)] for _ in range(population)]
+    ranked = sorted(((fitness(w), w) for w in networks), key=lambda x: x[0], reverse=True)
+    used = population
+    while used + population - elite <= evaluations:
+        parents = [w for _, w in ranked[:elite]]
+        children = [[x + rng.gauss(0, sigma) for x in rng.choice(parents)] for _ in range(population - elite)]
+        ranked = sorted(ranked[:elite] + [(fitness(w), w) for w in children], key=lambda x: x[0], reverse=True)
+        used += population - elite
+    return network_order(ranked[0][1], features, hidden)
+
+
 ALGORITHMS = {
     "hc": ("Hill Climbing", hill_climbing),
     "sa": ("Simulated Annealing", simulated_annealing),
     "ils": ("Iterated Local Search", iterated_local_search),
+    "ne": ("Neuroevolution", None),
 }
 
 
@@ -224,33 +283,39 @@ def result_of(front, adj, graph):
         assert width_per_threshold(out_degrees(perm, adj))[t] == w
     submission = [{"decisionVector": [list(perm) + [t] for t, w, perm in chosen],
                    "problem": PROBLEM_ID[graph], "challenge": "spoc-3-torso-decompositions"}]
-    return {"hv": hypervolume(chosen, n) / (n * MAX_WIDTH),
+    return {"score": -hypervolume(chosen, n),                 # rezultati zyrtar i ESA: -HV
             "points": [{"size": n - t, "width": w} for t, w, _ in chosen], "submission": submission}
 
 
 def compare(graph="easy", constructions=20, iterations=2000, seed=0, save=False):
-    """GRASP një herë, pastaj HC, SA dhe ILS nga e njëjta zgjidhje me të njëjtin numër iteracionesh."""
+    """Min-Degree dhe GRASP si pikë krahasimi; pastaj HC, SA, ILS (nga e njëjta zgjidhje GRASP)
+    dhe Neuroevolution, të gjithë me të njëjtin numër vlerësimesh."""
     adj = load_graph(graph)
     n = len(adj)
     begin = time.perf_counter()
-    base = min_degree_order(adj)                               # pika e krahasimit: Min-Degree
+    base = min_degree_order(adj)
     base_front = {}
     update_front(base_front, base, score(base, adj)[1])
     grasp_front = {}
     start = grasp(adj, constructions, random.Random(seed), grasp_front)
-    rows = [{"algorithm": "Min-Degree", "hv": result_of(base_front, adj, graph)["hv"], "seconds": 0},
-            {"algorithm": "GRASP", "hv": result_of(grasp_front, adj, graph)["hv"],
+    rows = [{"algorithm": "Min-Degree", "score": result_of(base_front, adj, graph)["score"], "seconds": 0},
+            {"algorithm": "GRASP", "score": result_of(grasp_front, adj, graph)["score"],
              "seconds": round(time.perf_counter() - begin, 1)}]
     best = None
     for key, (name, algorithm) in ALGORITHMS.items():
-        front = dict(grasp_front)                              # të gjithë nisin nga i njëjti arkiv
         begin = time.perf_counter()
-        algorithm(adj, start, iterations, random.Random(seed), front)
+        if key == "ne":                                        # nis nga zero, pa GRASP
+            front = {}
+            neuroevolution(adj, iterations, random.Random(seed), front)
+            label = name
+        else:                                                  # nisin nga i njëjti arkiv GRASP
+            front = dict(grasp_front)
+            algorithm(adj, start, iterations, random.Random(seed), front)
+            label = "GRASP + " + name
         result = result_of(front, adj, graph)
-        rows.append({"algorithm": "GRASP + " + name, "hv": result["hv"],
-                     "seconds": round(time.perf_counter() - begin, 1)})
-        if best is None or round(result["hv"], 6) > round(best["hv"], 6):
-            best = dict(result, algorithm=name)
+        rows.append({"algorithm": label, "score": result["score"], "seconds": round(time.perf_counter() - begin, 1)})
+        if best is None or result["score"] < best["score"]:     # më negativ = më mirë
+            best = dict(result, algorithm=label)
     if save:
         os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
         json.dump(best["submission"], open(os.path.join(HERE, "results", f"submission_{graph}.json"), "w"))
@@ -259,15 +324,19 @@ def compare(graph="easy", constructions=20, iterations=2000, seed=0, save=False)
 
 
 def run(graph="easy", algorithm="sa", constructions=20, iterations=2000, seed=0):
-    """Ekzekuton GRASP + një algoritëm local search (hc, sa ose ils)."""
+    """Ekzekuton një algoritëm: hc, sa, ils (pas GRASP) ose ne (Neuroevolution)."""
     adj = load_graph(graph)
-    n = len(adj)
     begin = time.perf_counter()
     rng = random.Random(seed)
     front = {}
-    start = grasp(adj, constructions, rng, front)
-    ALGORITHMS[algorithm][1](adj, start, iterations, rng, front)
-    return dict(result_of(front, adj, graph), graph=graph, n=n, algorithm=ALGORITHMS[algorithm][0],
+    if algorithm == "ne":
+        neuroevolution(adj, iterations, rng, front)
+        label = "Neuroevolution"
+    else:
+        start = grasp(adj, constructions, rng, front)
+        ALGORITHMS[algorithm][1](adj, start, iterations, rng, front)
+        label = "GRASP + " + ALGORITHMS[algorithm][0]
+    return dict(result_of(front, adj, graph), graph=graph, n=len(adj), algorithm=label,
                 seconds=round(time.perf_counter() - begin, 1))
 
 
@@ -278,12 +347,12 @@ if __name__ == "__main__":
         iterations = int(sys.argv[4]) if len(sys.argv) > 4 else 2000
         result = compare(graph, constructions, iterations, save=True)
         print(f"Grafi {graph} (n={result['n']}): {constructions} ndërtime GRASP, "
-              f"{iterations} iteracione për secilin algoritëm")
-        print(f"{'Algoritmi':32} {'Hypervolume':>12} {'Koha (s)':>9}")
+              f"{iterations} vlerësime për secilin algoritëm")
+        print(f"{'Algoritmi':32} {'Rezultati ESA':>14} {'Koha (s)':>9}")
         for row in result["rows"]:
-            print(f"{row['algorithm']:32} {row['hv']:12.4f} {row['seconds']:9}")
+            print(f"{row['algorithm']:32} {row['score']:14,} {row['seconds']:9}")
         best = result["best"]
-        print(f"Më i miri: GRASP + {best['algorithm']} -> results/submission_{graph}.json")
+        print(f"Më i miri: {best['algorithm']} -> results/submission_{graph}.json")
         print("Fronti (madhësia e torsos, gjerësia): " +
               ", ".join(f"({p['size']}, {p['width']})" for p in best["points"]))
     else:
@@ -292,7 +361,7 @@ if __name__ == "__main__":
         constructions = int(sys.argv[3]) if len(sys.argv) > 3 else 20
         iterations = int(sys.argv[4]) if len(sys.argv) > 4 else 2000
         result = run(graph, algorithm, constructions, iterations)
-        print(f"Grafi {graph} (n={result['n']}): GRASP + {result['algorithm']}, {result['seconds']} s, "
-              f"hypervolume {result['hv']:.4f}")
+        print(f"Grafi {graph} (n={result['n']}): {result['algorithm']}, {result['seconds']} s, "
+              f"rezultati ESA {result['score']:,}")
         print("Fronti (madhësia e torsos, gjerësia): " +
               ", ".join(f"({p['size']}, {p['width']})" for p in result["points"]))
