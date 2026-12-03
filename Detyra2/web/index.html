@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<title>Detyra 2 – Inteligjenca Artificiale</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; margin: 0; background: #f5f6f8; color: #1d2433; }
+  header { background: #1d2433; color: #fff; padding: 16px 32px; }
+  header h1 { margin: 0; font-size: 21px; }
+  main { max-width: 1050px; margin: 0 auto; padding: 20px; }
+  section { background: #fff; border: 1px solid #e1e4ea; border-radius: 10px; padding: 18px 22px; margin-bottom: 18px; }
+  h2 { margin: 0 0 4px; font-size: 18px; }
+  p.desc { color: #5b6475; margin: 0 0 12px; font-size: 14px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  select, input, button { font: inherit; padding: 6px 10px; border: 1px solid #c9ced8; border-radius: 6px; }
+  input { width: 80px; }
+  button { background: #2f5bea; color: #fff; border: none; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  table { border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  td, th { border-bottom: 1px solid #e1e4ea; padding: 5px 10px; text-align: left; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .board { display: inline-grid; border: 2px solid #333; }
+  .board div { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .light { background: #f0d9b5; } .dark { background: #b58863; } .blocked { background: #444 !important; }
+  .tables { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .tables div { border: 1px solid #e1e4ea; border-radius: 6px; padding: 6px; font-size: 12px; }
+  .M { color: #2a5bd7; } .F { color: #c8366f; }
+  .sudoku { display: inline-grid; grid-template-columns: repeat(9, 40px); border: 3px solid #222; }
+  .sudoku div { height: 40px; position: relative; display: flex; align-items: center; justify-content: center;
+                font-size: 19px; font-weight: 600; border: 1px solid #ddd; box-sizing: border-box; }
+  .sudoku small { position: absolute; top: 1px; left: 3px; font-size: 10px; font-weight: 700; }
+  .status { font-size: 14px; color: #5b6475; }
+  .error { color: #c62828; }
+</style>
+</head>
+<body>
+<header><h1>Detyra 2 – Inteligjenca Artificiale</h1></header>
+<main>
+
+<section>
+  <h2>1. Blocked N-Queens me A*</h2>
+  <p class="desc">Gjendja: një mbretëreshë për rresht. Veprimi: zhvendos një mbretëreshë në një kolonë tjetër (kosto 1).
+    A* minimizon numrin e lëvizjeve deri te një vendosje pa sulme. # = katror i bllokuar.</p>
+  <div class="controls">
+    <select id="nq-instance">
+      <option value="example4.lp">4×4 (shembulli i garës)</option>
+      <option value="n8.lp">8×8</option>
+      <option value="n10.lp">10×10</option>
+    </select>
+    <select id="nq-heuristic">
+      <option value="adm">h_adm = max(E_col, E_diag, E_anti) (admissible)</option>
+      <option value="h1">h1 – çiftet që sulmohen</option>
+      <option value="h2">h2 – mbretëresha të sulmuara</option>
+      <option value="h3">h3 – teprica në vija</option>
+    </select>
+    <button onclick="runNQueens()">Zgjidh me A*</button>
+    <button onclick="compareNQueens()">Krahaso heuristikat</button>
+    <span class="status" id="nq-status"></span>
+  </div>
+  <div id="nq-result"></div>
+</section>
+
+<section>
+  <h2>2. SAT – ulja e 100 mysafirëve në 10 tavolina</h2>
+  <p class="desc">Variabla x(g,t) = mysafiri g në tavolinën t. Kufizimet: një tavolinë për mysafir, ≤ 10 për tavolinë,
+    konfliktet ndahen, çiftet "bashkë" bashkohen, |meshkuj − femra| ≤ 3. Formula zgjidhet me python-sat (Glucose).</p>
+  <div class="controls"><button onclick="runSat()">Ndërto formulën dhe zgjidh</button><span class="status" id="sat-status"></span></div>
+  <div id="sat-result"></div>
+</section>
+
+<section>
+  <h2>3. Killer Sudoku me Constraint Programming</h2>
+  <p class="desc">81 variabla me domen {1..9}; AllDifferent në rreshta, kolona, kuti dhe kafaze; shuma e çdo kafazi.
+    Zgjidhja: backtracking + MRV + forward checking.</p>
+  <div class="controls">
+    <select id="ks-puzzle"><option value="puzzle1.json">Enigma 1</option><option value="puzzle2.json">Enigma 2</option></select>
+    <button onclick="runSudoku()">Zgjidh</button><span class="status" id="ks-status"></span>
+  </div>
+  <div id="ks-result"></div>
+</section>
+
+<section>
+  <h2>4. Torso Decompositions (ESA SpOC 3) – GRASP + Simulated Annealing</h2>
+  <p class="desc">Kërkohet permutacion + prag t: torso sa më e madhe dhe gjerësi sa më e vogël.
+    GRASP ndërton disa renditje të randomizuara Min-Degree; Simulated Annealing përmirëson më të mirën.
+    Rezultati: deri në 20 vektorë (fronti Pareto) dhe hypervolume i normalizuar.</p>
+  <div class="controls">
+    <select id="to-graph"><option value="easy">easy</option><option value="medium">medium</option><option value="hard">hard (i ngadaltë)</option></select>
+    ndërtime GRASP <input id="to-constructions" type="number" value="10">
+    iteracione SA <input id="to-iterations" type="number" value="1000">
+    <button onclick="runTorso()">Ekzekuto</button><span class="status" id="to-status"></span>
+  </div>
+  <div id="to-result"></div>
+</section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function call(route, body, statusId, buttonEvent) {
+  const button = buttonEvent && buttonEvent.target;
+  if (button) button.disabled = true;
+  $(statusId).className = "status";
+  $(statusId).textContent = "Python po llogarit…";
+  const start = performance.now();
+  try {
+    const response = await fetch(route, { method: "POST", body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    $(statusId).textContent = `Gati (${((performance.now() - start) / 1000).toFixed(1)} s)`;
+    return data;
+  } catch (error) {
+    $(statusId).className = "status error";
+    $(statusId).textContent = "Gabim: " + error.message;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function table(headers, rows) {
+  return "<table><tr>" + headers.map((h) => `<th>${h}</th>`).join("") + "</tr>" +
+    rows.map((r) => "<tr>" + r.map((c) => `<td>${c ?? "–"}</td>`).join("") + "</tr>").join("") + "</table>";
+}
+
+// ---------- 1. N-Queens
+function chessBoard(n, blocked, cols) {
+  const isBlocked = new Set(blocked.map(([r, c]) => r * n + c));
+  let html = `<div class="board" style="grid-template-columns: repeat(${n}, 34px)">`;
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      html += `<div class="${(r + c) % 2 ? "dark" : "light"} ${isBlocked.has(r * n + c) ? "blocked" : ""}">${cols[r] === c ? "♛" : ""}</div>`;
+  return html + "</div>";
+}
+async function runNQueens() {
+  const res = await call("/api/nqueens", { instance: $("nq-instance").value, heuristic: $("nq-heuristic").value }, "nq-status", event);
+  if (!res) return;
+  const moves = res.moves.map(([r, a, b]) => `rreshti ${r + 1}: kolona ${a + 1} → ${b + 1}`).join("<br>");
+  $("nq-result").innerHTML = `<div class="row">
+      <div><b>Fillimi</b><br>${chessBoard(res.n, res.blocked, res.start)}</div>
+      <div><b>Zgjidhja</b><br>${chessBoard(res.n, res.blocked, res.goal)}</div>
+      <div><b>Kosto:</b> ${res.cost} lëvizje<br><b>Nyje të zgjeruara:</b> ${res.expanded}<br><br>${moves}</div>
+    </div><p><code>${res.asp}</code></p>`;
+}
+async function compareNQueens() {
+  const res = await call("/api/nqueens", { compare: true }, "nq-status", event);
+  if (!res) return;
+  $("nq-result").innerHTML = table(["Instanca", "Heuristika", "Kosto (lëvizje)", "Nyje të zgjeruara"],
+    res.rows.map((r) => [r.instance, r.heuristic, r.cost, r.expanded])) +
+    "<p class='desc'>h1, h2, h3 gjejnë shpejt zgjidhje, por jo gjithmonë me numrin minimal të lëvizjeve. " +
+    "h_adm nuk e mbivlerëson kurrë koston, prandaj A* me të gjen gjithmonë zgjidhjen optimale.</p>";
+}
+
+// ---------- 2. SAT
+async function runSat() {
+  const res = await call("/api/sat", {}, "sat-status", event);
+  if (!res) return;
+  let html = `<p><b>${res.status}</b> – ${res.variables} variabla, ${res.clauses} klauzola (ruajtur në seating.cnf)</p><div class="tables">`;
+  res.tables.forEach((tab, i) => {
+    const men = tab.filter((g) => g.gender === "M").length;
+    html += `<div><b>Tavolina ${i + 1}</b> (${men}M / ${tab.length - men}F)<br>` +
+      tab.map((g) => `<span class="${g.gender}">${g.id}</span>`).join(", ") + "</div>";
+  });
+  $("sat-result").innerHTML = html + "</div><p class='desc'>Blu = mashkull, rozë = femër. Zgjidhja verifikohet në Python.</p>";
+}
+
+// ---------- 3. Killer Sudoku
+async function runSudoku() {
+  const res = await call("/api/sudoku", { puzzle: $("ks-puzzle").value }, "ks-status", event);
+  if (!res) return;
+  const cageOf = {}, label = {};
+  res.cages.forEach((cage, k) => {
+    cage.cells.forEach(([r, c]) => (cageOf[r * 9 + c] = k));
+    const first = Math.min(...cage.cells.map(([r, c]) => r * 9 + c));
+    label[first] = cage.sum;
+  });
+  const colors = ["#fde2e4", "#e2ece9", "#dfe7fd", "#fff1c1", "#e8dff5", "#d8f3dc"];
+  let html = '<div class="sudoku">';
+  for (let i = 0; i < 81; i++) {
+    const r = Math.floor(i / 9), c = i % 9, k = cageOf[i];
+    const edge = (j) => (j < 0 || cageOf[j] !== k ? "2px dashed #555" : "1px solid #eee");
+    const style = `background:${colors[k % colors.length]};` +
+      `border-top:${r % 3 === 0 && r ? "3px solid #222" : edge(r ? i - 9 : -1)};` +
+      `border-left:${c % 3 === 0 && c ? "3px solid #222" : edge(c ? i - 1 : -1)};` +
+      `border-bottom:${edge(r < 8 ? i + 9 : -1)}; border-right:${edge(c < 8 ? i + 1 : -1)}`;
+    html += `<div style="${style}">${label[i] ? `<small>${label[i]}</small>` : ""}${res.grid[r][c]}</div>`;
+  }
+  $("ks-result").innerHTML = html + `</div><p>Zgjidhja u verifikua. Nyje të kërkimit: ${res.nodes}, kohë: ${res.seconds} s</p>`;
+}
+
+// ---------- 4. Torso
+async function runTorso() {
+  const body = { graph: $("to-graph").value, constructions: +$("to-constructions").value, iterations: +$("to-iterations").value };
+  const res = await call("/api/torso", body, "to-status", event);
+  if (!res) return;
+  const blob = new Blob([JSON.stringify(res.submission)], { type: "application/json" });
+  $("to-result").innerHTML = `<p>n = ${res.n} nyje · ${res.seconds} s<br>
+      <b>Hypervolume:</b> Min-Degree ${res.start_hv.toFixed(4)} → GRASP + SA <b>${res.hv.toFixed(4)}</b>
+      &nbsp; <a download="submission_${res.graph}.json" href="${URL.createObjectURL(blob)}">shkarko dorëzimin (JSON)</a></p>` +
+    table(["#", "Madhësia e torsos", "Gjerësia"], res.points.map((p, i) => [i + 1, p.size, p.width]));
+}
+</script>
+</body>
+</html>

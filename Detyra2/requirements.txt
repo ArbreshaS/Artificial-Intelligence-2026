@@ -1,1 +1,1 @@
-matplotlib>=3.5   # vetëm për grafikët e detyrës 4
+python-sat

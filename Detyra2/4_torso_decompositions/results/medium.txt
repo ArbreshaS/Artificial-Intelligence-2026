@@ -1,0 +1,4 @@
+Grafi medium (n=1399): 60 ndërtime GRASP + 8000 iteracione SA, 114.5 s
+Hypervolume (i normalizuar): Min-Degree 0.4893 -> GRASP + SA 0.5042
+Fronti (madhësia e torsos, gjerësia): (1399, 274), (259, 258), (243, 242), (227, 226), (211, 210), (195, 194), (179, 178), (163, 162), (147, 146), (131, 130), (115, 114), (99, 98), (83, 82), (67, 66), (51, 50), (43, 42), (35, 34), (27, 26), (19, 18), (11, 10)
+Dorëzimi u ruajt në results/submission_medium.json

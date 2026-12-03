@@ -1,95 +1,65 @@
-# 1. Blocked N-Queens Problem me A*
+# 1. Blocked N-Queens me A*
 
-**Problemi** ([ASP Competition](https://dtai.cs.kuleuven.be/events/ASP-competition/Benchmarks/BlockedQueens.shtml)): vendosen N mbretëresha në tabelë N×N ku disa katrorë janë të bllokuar, ashtu që asnjë mbretëreshë të mos jetë në katror të bllokuar dhe asnjë çift të mos sulmohet (rresht, kolonë, diagonale).
+**Problemi:** N mbretëresha vendosen në një tabelë N×N, ku disa katrorë janë të bllokuar. Asnjë mbretëreshë nuk mund të jetë në katror të bllokuar dhe asnjë nuk duhet të sulmojë një tjetër (në rresht, kolonë ose diagonale). Instancat janë në formatin e garës ASP: `num(i).` dhe `block(i,j).`
 
-Hyrja është në formatin e garës (`num(1). … num(N).` dhe `block(i,j).`), kurse dalja në formatin `queen(i,j).`.
+## Formulimi për A*
 
-## Formulimi si problem kërkimi për A*
-
-| Elementi | Përkufizimi |
+| | |
 |---|---|
-| Gjendja | `cols = (c₁,…,c_N)`: mbretëresha e rreshtit *r* është në kolonën *c_r*. Çdo rresht ka saktësisht një mbretëreshë (kjo vlen për çdo zgjidhje valide), dhe asnjë nuk vendoset në katror të bllokuar. |
-| Gjendja fillestare | Për çdo rresht zgjidhet rastësisht (me seed) një kolonë e lirë. |
-| Veprimet | Zhvendos mbretëreshën e rreshtit *r* në një kolonë tjetër të lirë. |
-| Kostoja e hapit | 1, pra *g(n)* = numri i lëvizjeve. |
-| Testi i qëllimit | Asnjë konflikt në kolona, diagonale (*r−c*) ose anti-diagonale (*r+c*). |
+| Gjendja | `cols[r]` = kolona e mbretëreshës në rreshtin r (një mbretëreshë për rresht, asnjë në katror të bllokuar) |
+| Gjendja fillestare | Një kolonë e lirë e zgjedhur rastësisht për çdo rresht |
+| Veprimi | Zhvendos mbretëreshën e një rreshti në një kolonë tjetër të lirë |
+| Kostoja | 1 për lëvizje, pra g(n) = numri i lëvizjeve |
+| Qëllimi | Asnjë konflikt |
 
-A* përdor `f(n) = g(n) + h(n)`, një priority queue (heap) dhe një closed set. Me heuristikë admissible, A* gjen **numrin minimal të lëvizjeve** nga gjendja fillestare deri te një zgjidhje.
+A* zgjeron nyjen me `f(n) = g(n) + h(n)` më të vogël dhe gjen zgjidhjen me numrin më të vogël të lëvizjeve kur `h` është admissible.
 
-> **Pse ky formulim?** Në formulimin klasik "vendos mbretëreshat një nga një", çdo zgjidhje ka saktësisht koston N, prandaj `f = N` për çdo nyje dhe A* degjeneron në kërkim pa informacion. Në formulimin me gjendje të plotë, heuristikat ndikojnë realisht dhe dallimi admissible / jo-admissible duket qartë në rezultate.
+## Tri heuristika (pika 2)
 
-## Pika 2: tri heuristika
+Për çdo vijë (kolonë, diagonale, anti-diagonale), le të jetë *k* numri i mbretëreshave në të.
 
-Për çdo vijë (kolonë, diagonale, anti-diagonale), le të jetë `cnt` numri i mbretëreshave në të:
+- **h1, çiftet që sulmohen** = Σ k(k−1)/2
+- **h2, mbretëreshat e sulmuara** = numri i mbretëreshave që kanë të paktën një sulmues
+- **h3, tepricat në vija** = Σ max(0, k−1) = E_col + E_diag + E_anti
 
-| | Heuristika | Formula | Intuita |
+Asnjëra nga këto nuk është admissible, sepse një lëvizje e vetme mund të zgjidhë disa konflikte njëherësh.
+
+**Shembull:** mbretëresha q ndan kolonën me një mbretëreshë, diagonalen me një tjetër dhe anti-diagonalen me një të tretë, dhe nuk ka konflikte të tjera. Atëherë h1 = 3, h2 = 4 dhe h3 = 3. Por nëse q zhvendoset në një kolonë të sigurt, të gjitha konfliktet zgjidhen me **1** lëvizje, pra h* = 1.
+
+## Heuristika admissible (pika 3)
+
+Nga h3 shihet se teprica ndahet në tri pjesë: E_col, E_diag dhe E_anti. Prandaj propozohet:
+
+**h_adm = max(E_col, E_diag, E_anti)**
+
+**Pse është admissible:** një lëvizje zhvendos vetëm **një** mbretëreshë. Ajo largohet nga saktësisht një kolonë, një diagonale dhe një anti-diagonale, kështu që secila tepricë ulet me **më së shumti 1** për lëvizje. Në qëllim, të gjitha tepricat janë 0. Prandaj duhen të paktën max(E_col, E_diag, E_anti) lëvizje, që do të thotë h_adm ≤ h*.
+
+## Rezultatet e krahasimit
+
+Rezultati i `python blocked_nqueens.py compare`, ku secila heuristikë niset nga e njëjta instancë dhe e njëjta gjendje fillestare:
+
+| Instanca | Heuristika | Kosto (lëvizje) | Nyje të zgjeruara |
 |---|---|---|---|
-| **h1** | Çiftet që sulmohen | Σ C(cnt, 2) | Sa çifte konfliktesh ka. |
-| **h2** | Mbretëreshat e sulmuara | #{q : q ka të paktën një sulmues} | Sa mbretëresha duhet "rregulluar". |
-| **h3** | Tepricat në vija | Σ max(0, cnt−1) = E_col + E_diag + E_anti | Sa mbretëresha janë "të tepërta" në vijat e tyre. |
+| n8 (seed 2) | h1 | 5 | 12 |
+| | h2 | **6** ✗ | 20 |
+| | h3 | 5 | 12 |
+| | **h_adm** | **5** ✓ | 963 |
+| n10 (seed 2) | h1 | 4 | 8 |
+| | h2 | **6** ✗ | 12 |
+| | h3 | 4 | 9 |
+| | **h_adm** | **4** ✓ | 264 |
+| n10 (seed 8) | h1 | **7** ✗ | 307 |
+| | h2 | 6 | 106 |
+| | h3 | **7** ✗ | 133 |
+| | **h_adm** | **6** ✓ | 15 754 |
 
-## Pika 3: heuristika admissible e propozuar
+**Përfundimi:** h1, h2 dhe h3 e gjejnë zgjidhjen shpejt, por ndonjëherë me më shumë lëvizje se sa duhet (✗), sepse e mbivlerësojnë koston. h_adm zgjeron më shumë nyje, por gjen gjithmonë numrin minimal të lëvizjeve.
 
-$$h_{adm}(n) = \max(E_{col},\ E_{diag},\ E_{anti})$$
-
-**Prova e admissibility:** një lëvizje zhvendos vetëm **një** mbretëreshë. Ajo del nga saktësisht një kolonë, një diagonale dhe një anti-diagonale, kështu që secila nga E_col, E_diag, E_anti mund të ulet **më së shumti me 1** për lëvizje. Në gjendjen qëllim të treja janë 0, pra duhen të paktën `max(E_col, E_diag, E_anti)` lëvizje. Rrjedhimisht `h_adm(n) ≤ h*(n)`.
-
-**Konsistenca:** për çdo lëvizje *n → n'*, `|h_adm(n) − h_adm(n')| ≤ 1 = c(n,n')`, pra heuristika është edhe monotone. Kjo do të thotë që A* nuk ka nevojë t'i rihapë nyjet.
-
-**Si lidhet me pikën 2:** h3 e mbivlerëson koston, sepse një lëvizje mund të heqë deri në 3 teprica njëherësh. Kjo të çon te kufiri `⌈h3/3⌉`, i cili është admissible. Por `max(E_col, E_diag, E_anti) ≥ ⌈(E_col+E_diag+E_anti)/3⌉` gjithmonë (maksimumi ≥ mesatarja), prandaj **h_adm e dominon ⌈h3/3⌉**. h1 dhe h2 nuk mund të "riparohen" lehtë, sepse një lëvizje mund të zgjidhë O(N) çifte ose mbretëresha njëherësh.
-
-## Rezultatet
-
-### Kontrolli empirik i admissibility
-
-`h*` u llogarit saktësisht me BFS të kundërt nga të gjitha gjendjet qëllim, mbi **të gjithë** hapësirën e gjendjeve (`python blocked_nqueens.py verify --n 7 --seed 3`):
-
-| Heuristika (N=7, 272 160 gjendje) | Gjendje ku h > h* | Mbivlerësimi max | Mesatarja h/h* |
-|---|---|---|---|
-| h1: çiftet që sulmohen | 87.95% | 15 | 1.697 |
-| h2: mbretëresha të sulmuara | 96.05% | 5 | 1.600 |
-| h3: teprica në vija | 80.27% | 7 | 1.409 |
-| ⌈h3/3⌉ | **0%** | 0 | 0.553 |
-| **h_adm = max(E)** | **0%** | 0 | **0.684** |
-
-Pra h1, h2 dhe h3 **nuk** janë admissible. h_adm nuk e mbivlerëson asnjëherë koston dhe është më informative (më afër h*) se ⌈h3/3⌉. Rezultatet për N=6 janë në `results/verify_n6.txt`.
-
-### Krahasimi i A* me heuristika të ndryshme
-
-`python blocked_nqueens.py experiment --sizes 6 8 10 12 --seeds 1 2 3 --max-expansions 50000`. Instancat kanë 15% katrorë të bllokuar dhe kufi prej 50 000 nyjesh të zgjeruara. Tabela e plotë është në `results/experiment.txt`.
-
-| Heuristika | Të zgjidhura (nga 12) | Kosto totale (lëvizje) | Nyje të zgjeruara | Koha |
-|---|---|---|---|---|
-| h1 | 12 | 86 | 1 128 | 0.59 s |
-| h2 | 12 | 83 | 1 337 | 0.60 s |
-| h3 | 12 | 82 | 867 | 0.50 s |
-| ⌈h3/3⌉ (admissible) | 9 | 47* | 31 215 | 14.7 s |
-| **h_adm (admissible)** | 11 | **61*** | 47 927 | 28.9 s |
-
-\* Kostot totale nuk krahasohen direkt, sepse heuristikat admissible zgjidhën më pak instanca brenda kufirit. Krahasimi i drejtë bëhet për çdo instancë veç e veç (në `results/experiment.txt`). Aty, kur h_adm e gjen zgjidhjen, kostoja e saj është gjithmonë ≤ e çdo heuristike tjetër. Për shembull, N=6 seed 3 jep 5 lëvizje kundrejt 6, dhe N=8 seed 3 jep 5 kundrejt 7–8.
-
-**Përfundimi:** heuristikat jo-admissible (h1–h3) janë shumë më të shpejta, por nuk garantojnë rrugën optimale. h_adm garanton optimalitetin, me kosto më shumë nyje të zgjeruara, dhe zgjeron më pak nyje se kufiri tjetër admissible ⌈h3/3⌉ (dominanca).
-
-## Përdorimi
+## Ekzekutimi
 
 ```bash
-python blocked_nqueens.py solve instances/example4.lp                 # shembulli nga faqja e garës
-python blocked_nqueens.py solve instances/n8.lp --heuristic excess    # pairs | attacked | excess | excess3 | adm
-python blocked_nqueens.py solve instances/n12.lp --heuristic adm --weight 2   # Weighted A*
-python blocked_nqueens.py generate --n 10 --density 0.2 --seed 5 > instances/n10b.lp
-python blocked_nqueens.py experiment
-python blocked_nqueens.py verify --n 6
+python blocked_nqueens.py instances/example4.lp adm    # heuristika: h1 | h2 | h3 | adm
+python blocked_nqueens.py compare
 ```
 
-Shembull i daljes për instancën 4×4 të faqes së garës:
-
-```
-Zgjidhja (kosto=2, zgjeruar=3, ...):
-# . Q .
-Q # . .
-. . . Q
-. Q # .
-queen(1,3). queen(2,1). queen(3,4). queen(4,2).
-```
-
-Kërkohet vetëm Python 3.8+, pa librari të jashtme.
+Shembulli 4×4 nga faqja e garës zgjidhet me 2 lëvizje dhe jep `queen(1,3). queen(2,1). queen(3,4). queen(4,2).`
