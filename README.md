@@ -29,7 +29,7 @@ The second assignment is in the [`Detyra2/`](Detyra2/README.md) folder:
 1. **Blocked N-Queens** – A* with three heuristics and an admissible heuristic
 2. **SAT** – seating 100 guests at 10 tables (CNF formula, solved with python-sat)
 3. **Killer Sudoku** – Constraint Programming (backtracking + MRV + forward checking)
-4. **Torso Decompositions (ESA SpOC 3)** – metaheuristics (GRASP + Simulated Annealing)
+4. **Torso Decompositions (ESA SpOC 3)** – metaheuristics (GRASP + Hill Climbing, Simulated Annealing, Iterated Local Search)
 
 The logic is in Python and the results are shown in a web page:
 

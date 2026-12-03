@@ -42,7 +42,12 @@ def torso_run(req):
         raise ValueError("graf i panjohur")
     constructions = max(1, min(int(req.get("constructions", 10)), 50))
     iterations = max(0, min(int(req.get("iterations", 1000)), 10000))
-    return torso.run(graph, constructions, iterations)
+    algorithm = req.get("algorithm", "sa")
+    if algorithm == "compare":
+        return torso.compare(graph, constructions, iterations)
+    if algorithm not in torso.ALGORITHMS:
+        raise ValueError("algoritëm i panjohur")
+    return torso.run(graph, algorithm, constructions, iterations)
 
 
 ROUTES = {"/api/nqueens": nqueens, "/api/sat": sat, "/api/sudoku": sudoku, "/api/torso": torso_run}

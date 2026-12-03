@@ -1,4 +1,9 @@
-Grafi easy (n=1357): 50 ndërtime GRASP + 6000 iteracione SA, 38.1 s
-Hypervolume (i normalizuar): Min-Degree 0.9604 -> GRASP + SA 0.9607
+Grafi easy (n=1357): 50 ndërtime GRASP, 4000 iteracione për secilin algoritëm
+Algoritmi                         Hypervolume  Koha (s)
+Min-Degree                             0.9604         0
+GRASP                                  0.9607       7.0
+GRASP + Hill Climbing                  0.9607      22.9
+GRASP + Simulated Annealing            0.9607      23.6
+GRASP + Iterated Local Search          0.9607      23.2
+Më i miri: GRASP + Hill Climbing -> results/submission_easy.json
 Fronti (madhësia e torsos, gjerësia): (1357, 20), (63, 19), (45, 18), (35, 17), (32, 16), (28, 14), (27, 13), (25, 12), (22, 11), (21, 10), (19, 9), (17, 8), (15, 7), (13, 6), (11, 5), (9, 4), (7, 3), (5, 2), (2, 1), (1, 0)
-Dorëzimi u ruajt në results/submission_easy.json

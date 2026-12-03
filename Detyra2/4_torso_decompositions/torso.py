@@ -1,5 +1,6 @@
 """
-Torso Decompositions (ESA SpOC 3) me metaheuristika: GRASP + Simulated Annealing
+Torso Decompositions (ESA SpOC 3) me metaheuristika:
+GRASP (zgjidhja fillestare) + Hill Climbing / Simulated Annealing / Iterated Local Search
 
 Zgjidhja x = [p_1, ..., p_n, t]: një permutacion i nyjeve dhe një prag t.
 Nyjet eliminohen sipas permutacionit; fqinjët "pasardhës" të secilës nyje bashkohen në klikë.
@@ -7,7 +8,8 @@ Torso = n - t nyjet e fundit, gjerësia = outdegree maksimal brenda torsos.
 Objektivat: torso sa më e madhe (t i vogël) dhe gjerësi sa më e vogël.
 
 Përdorimi:
-    python torso.py easy 20 3000    # grafi, ndërtime GRASP, iteracione SA
+    python torso.py easy sa 20 2000          # grafi, algoritmi (hc | sa | ils), ndërtime GRASP, iteracione
+    python torso.py compare medium 20 3000   # krahason HC, SA dhe ILS; ruan dorëzimin e më të mirit
 """
 import json
 import math
@@ -144,61 +146,153 @@ def choose_20(points, n):
     return points
 
 
-def grasp_sa(adj, constructions, iterations, seed=0, temperature=20.0, cooling_end=0.5):
-    """1) GRASP: disa ndërtime të randomizuara Min-Degree, ruhet më e mira.
-       2) Simulated Annealing (local search) duke filluar nga ajo zgjidhje."""
-    rng = random.Random(seed)
-    front = {}
-    best = min_degree_order(adj)                               # Min-Degree i zakonshëm (baza)
+def grasp(adj, constructions, rng, front):
+    """GRASP: disa ndërtime të randomizuara Min-Degree; kthen renditjen më të mirë."""
+    best = min_degree_order(adj)
     best_score, widths, _ = score(best, adj)
     update_front(front, best, widths)
-    start_hv = hypervolume(pareto(front), len(adj))
-    for _ in range(constructions):                             # faza 1: GRASP
+    for _ in range(constructions):
         perm = min_degree_order(adj, rng, alpha=3)
         perm_score, widths, _ = score(perm, adj)
         update_front(front, perm, widths)
         if perm_score > best_score:
             best, best_score = perm, perm_score
+    return best
 
-    current, (current_score, widths, degree) = best, score(best, adj)     # faza 2: SA
-    cooling = (cooling_end / temperature) ** (1 / max(1, iterations))
+
+def local_search(adj, start, iterations, rng, front, accept):
+    """Skema e përbashkët e local search: gjenero një fqinj, vlerësoje dhe vendos me
+    funksionin accept(delta) nëse bëhet zgjidhja aktuale. Kthen zgjidhjen më të mirë."""
+    current = start
+    current_score, widths, degree = score(current, adj)
+    best, best_score = current, current_score
     for _ in range(iterations):
         candidate = neighbour(current, degree, rng)
         candidate_score, widths, candidate_degree = score(candidate, adj)
         update_front(front, candidate, widths)
-        delta = candidate_score - current_score
-        if delta >= 0 or rng.random() < math.exp(delta / temperature):   # kriteri i pranimit
+        if accept(candidate_score - current_score):
             current, current_score, degree = candidate, candidate_score, candidate_degree
+            if current_score > best_score:
+                best, best_score = current, current_score
+    return best, best_score
+
+
+def hill_climbing(adj, start, iterations, rng, front):
+    """Hill Climbing: pranohen vetëm fqinjët që nuk e përkeqësojnë zgjidhjen."""
+    return local_search(adj, start, iterations, rng, front, lambda delta: delta >= 0)
+
+
+def simulated_annealing(adj, start, iterations, rng, front, temperature=20.0, final_temperature=0.5):
+    """Simulated Annealing: përkeqësimet pranohen me probabilitet e^(delta/T); T ulet gradualisht."""
+    cooling = (final_temperature / temperature) ** (1 / max(1, iterations))
+
+    def accept(delta):
+        nonlocal temperature
         temperature *= cooling
-    return pareto(front), start_hv
+        return delta >= 0 or rng.random() < math.exp(delta / temperature)
+
+    return local_search(adj, start, iterations, rng, front, accept)
 
 
-def run(graph="easy", constructions=20, iterations=2000, seed=0, save=False):
-    adj = load_graph(graph)
+def iterated_local_search(adj, start, iterations, rng, front, inner=200, kicks=10):
+    """Iterated Local Search: perturbim (disa lëvizje të rastit) + Hill Climbing,
+    pranohet rezultati nëse nuk është më i keq se zgjidhja më e mirë."""
+    best, best_score = hill_climbing(adj, start, inner, rng, front)
+    for _ in range(iterations // inner - 1):
+        perturbed = best
+        degree = score(best, adj)[2]
+        for _ in range(kicks):
+            perturbed = neighbour(perturbed, degree, rng)
+        candidate, candidate_score = hill_climbing(adj, perturbed, inner, rng, front)
+        if candidate_score >= best_score:
+            best, best_score = candidate, candidate_score
+    return best, best_score
+
+
+ALGORITHMS = {
+    "hc": ("Hill Climbing", hill_climbing),
+    "sa": ("Simulated Annealing", simulated_annealing),
+    "ils": ("Iterated Local Search", iterated_local_search),
+}
+
+
+def result_of(front, adj, graph):
+    """Zgjedh 20 pikat, i verifikon dhe përgatit skedarin e dorëzimit."""
     n = len(adj)
-    start = time.perf_counter()
-    front, start_hv = grasp_sa(adj, constructions, iterations, seed)
-    chosen = choose_20(front, n)
+    chosen = choose_20(pareto(front), n)
     for t, w, perm in chosen:                                  # kontroll i pavarur
         assert width_per_threshold(out_degrees(perm, adj))[t] == w
     submission = [{"decisionVector": [list(perm) + [t] for t, w, perm in chosen],
                    "problem": PROBLEM_ID[graph], "challenge": "spoc-3-torso-decompositions"}]
-    if save:
-        os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
-        json.dump(submission, open(os.path.join(HERE, "results", f"submission_{graph}.json"), "w"))
-    return {"graph": graph, "n": n, "constructions": constructions, "iterations": iterations, "seconds": round(time.perf_counter() - start, 1),
-            "start_hv": start_hv / (n * MAX_WIDTH), "hv": hypervolume(chosen, n) / (n * MAX_WIDTH),
+    return {"hv": hypervolume(chosen, n) / (n * MAX_WIDTH),
             "points": [{"size": n - t, "width": w} for t, w, _ in chosen], "submission": submission}
 
 
+def compare(graph="easy", constructions=20, iterations=2000, seed=0, save=False):
+    """GRASP një herë, pastaj HC, SA dhe ILS nga e njëjta zgjidhje me të njëjtin numër iteracionesh."""
+    adj = load_graph(graph)
+    n = len(adj)
+    begin = time.perf_counter()
+    base = min_degree_order(adj)                               # pika e krahasimit: Min-Degree
+    base_front = {}
+    update_front(base_front, base, score(base, adj)[1])
+    grasp_front = {}
+    start = grasp(adj, constructions, random.Random(seed), grasp_front)
+    rows = [{"algorithm": "Min-Degree", "hv": result_of(base_front, adj, graph)["hv"], "seconds": 0},
+            {"algorithm": "GRASP", "hv": result_of(grasp_front, adj, graph)["hv"],
+             "seconds": round(time.perf_counter() - begin, 1)}]
+    best = None
+    for key, (name, algorithm) in ALGORITHMS.items():
+        front = dict(grasp_front)                              # të gjithë nisin nga i njëjti arkiv
+        begin = time.perf_counter()
+        algorithm(adj, start, iterations, random.Random(seed), front)
+        result = result_of(front, adj, graph)
+        rows.append({"algorithm": "GRASP + " + name, "hv": result["hv"],
+                     "seconds": round(time.perf_counter() - begin, 1)})
+        if best is None or round(result["hv"], 6) > round(best["hv"], 6):
+            best = dict(result, algorithm=name)
+    if save:
+        os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
+        json.dump(best["submission"], open(os.path.join(HERE, "results", f"submission_{graph}.json"), "w"))
+    return {"graph": graph, "n": n, "constructions": constructions, "iterations": iterations,
+            "rows": rows, "best": best}
+
+
+def run(graph="easy", algorithm="sa", constructions=20, iterations=2000, seed=0):
+    """Ekzekuton GRASP + një algoritëm local search (hc, sa ose ils)."""
+    adj = load_graph(graph)
+    n = len(adj)
+    begin = time.perf_counter()
+    rng = random.Random(seed)
+    front = {}
+    start = grasp(adj, constructions, rng, front)
+    ALGORITHMS[algorithm][1](adj, start, iterations, rng, front)
+    return dict(result_of(front, adj, graph), graph=graph, n=n, algorithm=ALGORITHMS[algorithm][0],
+                seconds=round(time.perf_counter() - begin, 1))
+
+
 if __name__ == "__main__":
-    graph = sys.argv[1] if len(sys.argv) > 1 else "easy"
-    constructions = int(sys.argv[2]) if len(sys.argv) > 2 else 20
-    iterations = int(sys.argv[3]) if len(sys.argv) > 3 else 3000
-    result = run(graph, constructions, iterations, save=True)
-    print(f"Grafi {graph} (n={result['n']}): {constructions} ndërtime GRASP + {iterations} iteracione SA, "
-          f"{result['seconds']} s")
-    print(f"Hypervolume (i normalizuar): Min-Degree {result['start_hv']:.4f} -> GRASP + SA {result['hv']:.4f}")
-    print("Fronti (madhësia e torsos, gjerësia): " +
-          ", ".join(f"({p['size']}, {p['width']})" for p in result["points"]))
-    print(f"Dorëzimi u ruajt në results/submission_{graph}.json")
+    if len(sys.argv) > 1 and sys.argv[1] == "compare":
+        graph = sys.argv[2] if len(sys.argv) > 2 else "easy"
+        constructions = int(sys.argv[3]) if len(sys.argv) > 3 else 20
+        iterations = int(sys.argv[4]) if len(sys.argv) > 4 else 2000
+        result = compare(graph, constructions, iterations, save=True)
+        print(f"Grafi {graph} (n={result['n']}): {constructions} ndërtime GRASP, "
+              f"{iterations} iteracione për secilin algoritëm")
+        print(f"{'Algoritmi':32} {'Hypervolume':>12} {'Koha (s)':>9}")
+        for row in result["rows"]:
+            print(f"{row['algorithm']:32} {row['hv']:12.4f} {row['seconds']:9}")
+        best = result["best"]
+        print(f"Më i miri: GRASP + {best['algorithm']} -> results/submission_{graph}.json")
+        print("Fronti (madhësia e torsos, gjerësia): " +
+              ", ".join(f"({p['size']}, {p['width']})" for p in best["points"]))
+    else:
+        graph = sys.argv[1] if len(sys.argv) > 1 else "easy"
+        algorithm = sys.argv[2] if len(sys.argv) > 2 else "sa"
+        constructions = int(sys.argv[3]) if len(sys.argv) > 3 else 20
+        iterations = int(sys.argv[4]) if len(sys.argv) > 4 else 2000
+        result = run(graph, algorithm, constructions, iterations)
+        print(f"Grafi {graph} (n={result['n']}): GRASP + {result['algorithm']}, {result['seconds']} s, "
+              f"hypervolume {result['hv']:.4f}")
+        print("Fronti (madhësia e torsos, gjerësia): " +
+              ", ".join(f"({p['size']}, {p['width']})" for p in result["points"]))

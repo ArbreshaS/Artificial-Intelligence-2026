@@ -81,14 +81,20 @@
 </section>
 
 <section>
-  <h2>4. Torso Decompositions (ESA SpOC 3) – GRASP + Simulated Annealing</h2>
+  <h2>4. Torso Decompositions (ESA SpOC 3) – metaheuristika (Local Search)</h2>
   <p class="desc">Kërkohet permutacion + prag t: torso sa më e madhe dhe gjerësi sa më e vogël.
-    GRASP ndërton disa renditje të randomizuara Min-Degree; Simulated Annealing përmirëson më të mirën.
-    Rezultati: deri në 20 vektorë (fronti Pareto) dhe hypervolume i normalizuar.</p>
+    GRASP ndërton disa renditje të randomizuara Min-Degree; pastaj Hill Climbing, Simulated Annealing ose
+    Iterated Local Search përmirësojnë më të mirën. Rezultati: deri në 20 vektorë (fronti Pareto) dhe hypervolume i normalizuar.</p>
   <div class="controls">
     <select id="to-graph"><option value="easy">easy</option><option value="medium">medium</option><option value="hard">hard (i ngadaltë)</option></select>
+    <select id="to-algorithm">
+      <option value="compare">Krahaso HC, SA dhe ILS</option>
+      <option value="hc">Hill Climbing</option>
+      <option value="sa">Simulated Annealing</option>
+      <option value="ils">Iterated Local Search</option>
+    </select>
     ndërtime GRASP <input id="to-constructions" type="number" value="10">
-    iteracione SA <input id="to-iterations" type="number" value="1000">
+    iteracione <input id="to-iterations" type="number" value="1000">
     <button onclick="runTorso()">Ekzekuto</button><span class="status" id="to-status"></span>
   </div>
   <div id="to-result"></div>
@@ -190,14 +196,23 @@ async function runSudoku() {
 
 // ---------- 4. Torso
 async function runTorso() {
-  const body = { graph: $("to-graph").value, constructions: +$("to-constructions").value, iterations: +$("to-iterations").value };
+  const body = { graph: $("to-graph").value, algorithm: $("to-algorithm").value,
+                 constructions: +$("to-constructions").value, iterations: +$("to-iterations").value };
   const res = await call("/api/torso", body, "to-status", event);
   if (!res) return;
-  const blob = new Blob([JSON.stringify(res.submission)], { type: "application/json" });
-  $("to-result").innerHTML = `<p>n = ${res.n} nyje · ${res.seconds} s<br>
-      <b>Hypervolume:</b> Min-Degree ${res.start_hv.toFixed(4)} → GRASP + SA <b>${res.hv.toFixed(4)}</b>
-      &nbsp; <a download="submission_${res.graph}.json" href="${URL.createObjectURL(blob)}">shkarko dorëzimin (JSON)</a></p>` +
-    table(["#", "Madhësia e torsos", "Gjerësia"], res.points.map((p, i) => [i + 1, p.size, p.width]));
+  let html = "";
+  let best = res;
+  if (res.rows) {          // krahasimi i tre algoritmeve
+    html = table(["Algoritmi", "Hypervolume", "Koha (s)"], res.rows.map((r) => [r.algorithm, r.hv.toFixed(4), r.seconds])) +
+      `<p>Më i miri: <b>GRASP + ${res.best.algorithm}</b></p>`;
+    best = res.best;
+  } else {
+    html = `<p>GRASP + ${res.algorithm} · n = ${res.n} nyje · ${res.seconds} s · <b>hypervolume ${res.hv.toFixed(4)}</b></p>`;
+  }
+  const blob = new Blob([JSON.stringify(best.submission)], { type: "application/json" });
+  $("to-result").innerHTML = html +
+    `<p><a download="submission_${body.graph}.json" href="${URL.createObjectURL(blob)}">shkarko dorëzimin (JSON)</a></p>` +
+    table(["#", "Madhësia e torsos", "Gjerësia"], best.points.map((p, i) => [i + 1, p.size, p.width]));
 }
 </script>
 </body>

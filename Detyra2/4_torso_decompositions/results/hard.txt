@@ -1,4 +1,9 @@
-Grafi hard (n=2426): 10 ndërtime GRASP + 400 iteracione SA, 124.9 s
-Hypervolume (i normalizuar): Min-Degree 0.1066 -> GRASP + SA 0.1393
-Fronti (madhësia e torsos, gjerësia): (2252, 493), (1978, 486), (1689, 475), (1437, 468), (1083, 463), (924, 458), (759, 455), (429, 428), (397, 396), (365, 364), (333, 332), (301, 300), (269, 268), (237, 236), (205, 204), (173, 172), (141, 140), (109, 108), (77, 76), (45, 44)
-Dorëzimi u ruajt në results/submission_hard.json
+Grafi hard (n=2426): 10 ndërtime GRASP, 300 iteracione për secilin algoritëm
+Algoritmi                         Hypervolume  Koha (s)
+Min-Degree                             0.1012         0
+GRASP                                  0.1012      95.5
+GRASP + Hill Climbing                  0.1324      59.0
+GRASP + Simulated Annealing            0.1283      55.9
+GRASP + Iterated Local Search          0.1214      46.2
+Më i miri: GRASP + Hill Climbing -> results/submission_hard.json
+Fronti (madhësia e torsos, gjerësia): (2214, 493), (1914, 490), (1635, 480), (1419, 476), (1177, 470), (929, 462), (755, 457), (436, 435), (404, 403), (372, 371), (340, 339), (308, 307), (276, 275), (244, 243), (212, 211), (180, 179), (148, 147), (116, 115), (84, 83), (52, 51)
