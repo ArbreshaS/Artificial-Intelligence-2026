@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<title>Detyra 3 – MiniMax dhe Alpha-Beta Pruning</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; margin: 0; background: #f5f6f8; color: #1d2433; }
+  header { background: #1d2433; color: #fff; padding: 16px 32px; }
+  header h1 { margin: 0; font-size: 21px; }
+  main { max-width: 1050px; margin: 0 auto; padding: 20px; }
+  section { background: #fff; border: 1px solid #e1e4ea; border-radius: 10px; padding: 18px 22px; margin-bottom: 18px; }
+  h2 { margin: 0 0 6px; font-size: 18px; }
+  h3 { margin: 16px 0 4px; font-size: 15px; }
+  p { color: #5b6475; margin: 0 0 10px; font-size: 14px; }
+  table { border-collapse: collapse; font-size: 14px; width: 100%; }
+  td, th { border-bottom: 1px solid #e1e4ea; padding: 6px 10px; text-align: left; }
+  th { color: #5b6475; font-weight: 600; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pv { font-family: Consolas, monospace; font-size: 13px; }
+  img { max-width: 100%; }
+  .error { color: #c62828; }
+</style>
+</head>
+<body>
+<header><h1>Detyra 3 – MiniMax dhe Alpha-Beta Pruning</h1></header>
+<main>
+
+<section>
+  <h2>1. Pozicioni fillestar</h2>
+  <p>FEN: <code>8/5pk1/6p1/3q4/3P4/5Q2/5PK1/8</code>, analizuar për të dy skenarët: White to Move dhe Black to Move.</p>
+  <img src="../results/position.png" alt="Pozicioni fillestar" width="360">
+</section>
+
+<section>
+  <h2>2. Rezultatet e kërkuara</h2>
+  <p>Për secilin lojtar: Best Move, Nodes Explored, Execution Time, Principal Variation dhe Evaluation Score
+     (në njësi ushtari; pozitive = avantazh për të Bardhin).</p>
+  <div id="results"></div>
+</section>
+
+<section>
+  <h2>3. Krahasimi i performancës</h2>
+  <p>Nyjet e eksploruara, koha e ekzekutimit dhe përmirësimi pas Alpha-Beta Pruning në secilën thellësi.</p>
+  <div id="comparison"></div>
+  <h3>Ndikimi i thellësisë së kërkimit</h3>
+  <img src="../results/nodes_vs_depth.png" alt="Nodes Explored sipas thellësisë">
+  <img src="../results/time_vs_depth.png" alt="Execution Time sipas thellësisë">
+</section>
+
+</main>
+<script>
+const fmt = n => n.toLocaleString("en-US");
+const sign = v => (v >= 0 ? "+" : "") + v.toFixed(2);
+
+function resultsTable(rows) {
+  return `<table><tr><th class="num">Search Depth</th><th>Algorithm</th><th>Best Move</th><th class="num">Nodes Explored</th>
+    <th class="num">Execution Time (ms)</th><th>Principal Variation</th><th class="num">Evaluation Score</th></tr>` +
+    rows.map(r => `<tr><td class="num">${r.depth}</td><td>${r.algorithm}</td><td><b>${r.best_move}</b></td>
+      <td class="num">${fmt(r.nodes)}</td><td class="num">${r.time_ms.toFixed(1)}</td>
+      <td class="pv">${r.pv}</td><td class="num">${sign(r.score)}</td></tr>`).join("") + "</table>";
+}
+
+function comparisonTable(rows) {
+  // Tabela e Krahasimit, në formatin e kërkuar nga detyra
+  return `<table><tr><th class="num">Search Depth</th><th>Algorithm</th><th class="num">Nodes Explored</th>
+    <th class="num">Execution Time (ms)</th><th>Best Move</th></tr>` +
+    rows.map(r => `<tr><td class="num">${r.depth}</td><td>${r.algorithm}</td><td class="num">${fmt(r.nodes)}</td>
+      <td class="num">${r.time_ms.toFixed(1)}</td><td><b>${r.best_move}</b></td></tr>`).join("") + "</table>";
+}
+
+function improvementTable(rows) {
+  // Përmirësimi pas Alpha-Beta Pruning dhe kontrolli që rezultati optimal ruhet
+  const depths = [...new Set(rows.map(r => r.depth))];
+  return `<table><tr><th class="num">Search Depth</th><th class="num">Nyje më pak</th><th class="num">Më shpejt</th>
+    <th>I njëjti Best Move, PV dhe Evaluation Score?</th></tr>` +
+    depths.map(d => {
+      const mm = rows.find(r => r.depth === d && r.algorithm === "MiniMax");
+      const ab = rows.find(r => r.depth === d && r.algorithm === "Alpha-Beta");
+      const same = mm.best_move === ab.best_move && mm.score === ab.score && mm.pv === ab.pv;
+      return `<tr><td class="num">${d}</td><td class="num">${(100 * (1 - ab.nodes / mm.nodes)).toFixed(1)}%</td>
+        <td class="num">${(mm.time_ms / ab.time_ms).toFixed(1)}×</td><td>${same ? "Po" : "Jo"}</td></tr>`;
+    }).join("") + "</table>";
+}
+
+fetch("../results/results.json")
+  .then(res => res.json())
+  .then(data => {
+    let results = "", comparison = "";
+    for (const [scenario, d] of Object.entries(data)) {
+      const best = d.rows[d.rows.length - 1];  // thellësia më e madhe
+      results += `<h3>${scenario}</h3>
+        <p>Lëvizja optimale: <b>${best.best_move}</b> (thellësia ${best.depth}, Evaluation Score ${sign(best.score)})
+           · PV: <span class="pv">${best.pv}</span></p>` + resultsTable(d.rows);
+      comparison += `<h3>${scenario} – Tabela e Krahasimit</h3>` + comparisonTable(d.rows) +
+                    `<h3>${scenario} – Përmirësimi pas Alpha-Beta Pruning</h3>` + improvementTable(d.rows);
+    }
+    document.getElementById("results").innerHTML = results;
+    document.getElementById("comparison").innerHTML = comparison;
+  })
+  .catch(() => {
+    document.getElementById("results").innerHTML =
+      '<p class="error">results.json nuk u lexua. Ekzekutoni chess_minimax.py dhe hapeni faqen me start.bat.</p>';
+  });
+</script>
+</body>
+</html>
